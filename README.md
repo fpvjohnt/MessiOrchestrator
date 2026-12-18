@@ -1,16 +1,22 @@
-# Orchestrator MCP
+# MCP orchestrator
 
-An "AI Orchestrator" MCP server: it doesn't do any work itself, it **recruits**
-other MCP servers as **assets**, **tasks** them against a **case** (an
-objective), and compiles what comes back into a **report**. Think of it as an
-analyst desk, not a field agent — the actual work (files, search, whatever)
-still happens in the sub-MCP servers you register.
+A TypeScript service that routes a request to specialized Model Context Protocol (MCP) servers and combines their results in a case report. Each case records which tools ran, what they returned and where they failed.
 
-This is the first piece of a larger multi-purpose MCP system: everything else
-you build later plugs in as an asset instead of being wired directly into
-whatever client you're using.
+## How the system works
 
-Assets in this repo so far:
+1. The [router](src/router.ts) scores registered services using tags, names and synonyms. It can explain the selection without making a language model call.
+2. The [client manager](src/client-manager.ts) reuses connections. The [health checks](src/health.ts) flag unavailable services and stale builds.
+3. The [synthesis module](src/synthesis.ts) combines the results. The [operations guide](OPERATIONS.md) covers monitoring and recovery.
+
+## Evaluating changes
+
+After [setup](#setup), run `npm test` for the [regression suite](regression.mjs). Use `npm run golden` to compare routing decisions with the [labeled examples](golden-set.mjs) and `npm run paraphrase` to test changes in phrasing.
+
+<details>
+<summary>Examples of specialized servers</summary>
+
+Each registered server is called an asset in the code.
+
 
 - [research-mcp](research-mcp/README.md) — multi-provider web research
   (DuckDuckGo/Wikipedia out of the box; Brave/Tavily/Google via API keys),
@@ -89,6 +95,8 @@ Assets in this repo so far:
   `check_practice` → `practice_verdict` verify fast-moving specifics via
   research. Recruited as `loop`.
 
+</details>
+
 ## Concepts
 
 | Term | Meaning |
@@ -106,7 +114,7 @@ Requires Node.js 18+.
 **Fresh machine (one command):**
 
 ```sh
-npm run setup    # install + build the orchestrator and all 8 asset packages
+npm run setup    # install + build the orchestrator and the asset packages
 ```
 
 Copy `.env.example` to `.env` and set `MCP_BRIDGE_TOKEN` if you are running the
@@ -133,7 +141,7 @@ reachable and current.
 | Command | Purpose |
 |---|---|
 | `npm run setup` | Install + build every package (fresh-machine bootstrap) |
-| `npm run build:all` | Rebuild orchestrator + polymath + overseer |
+| `npm run build:all` | Rebuild the orchestrator and asset packages |
 | `npm run check` | Full quality gate: regression + routing accuracy + paraphrase safety |
 | `npm run verify` | Rebuild + regression (consistency invariants) |
 | `npm run golden` | Routing-accuracy measurement against the labeled golden set |
@@ -154,7 +162,7 @@ Add it as a server pointing at the built entrypoint, e.g. in a
   "mcpServers": {
     "orchestrator": {
       "command": "node",
-      "args": ["D:/John MCP/dist/index.js"]
+      "args": ["C:/projects/MessiOrchestrator/dist/index.js"]
     }
   }
 }
@@ -216,7 +224,7 @@ recruit_asset({
   tags: ["files", "filesystem", "read", "write"],
   transport: "stdio",
   command: "npx",
-  args: ["-y", "@modelcontextprotocol/server-filesystem", "D:/John MCP"]
+  args: ["-y", "@modelcontextprotocol/server-filesystem", "C:/projects/MessiOrchestrator"]
 })
 
 open_case({ objective: "find every TODO comment in the project files" })
